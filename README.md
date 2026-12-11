@@ -10,10 +10,11 @@ A price model for every vehicle type on riyasewana.com, retrained daily on fresh
    heavy-duties), it reads search pages newest-first and keeps listings not already in the database.
    A category stops at the first page with nothing new, or after `MAX_PAGES_PER_CATEGORY` (10) pages.
 2. It fetches each new listing page and saves the vehicle facts to `data/listings.sqlite`.
-3. It deletes listings posted more than `RETENTION_DAYS` (90) ago, so the data follows the current market.
-4. It records the run in the `runs` table and writes a log to `logs/scrape_YYYY-MM-DD.log`.
+3. It stops cleanly after `MAX_HOURS` (6). Whatever it saved is kept, and the next run carries on.
+4. It deletes listings posted more than `RETENTION_DAYS` (90) ago, so the data follows the current market.
+5. It records the run in the `runs` table and writes a log to `logs/scrape_YYYY-MM-DD.log`.
 
-Polite scraping: one request at a time, at least 3 s apart, with an honest User-Agent. Paths that robots.txt
+Polite scraping: one request at a time, at least 15 s apart, with an honest User-Agent. Paths that robots.txt
 disallows are never fetched. Any block (an error status, a CAPTCHA, or 5 removed ads in a row) stops the run at once.
 Ad descriptions, seller names, phone numbers, emails, links and number plates are never stored. The database is
 public (it is committed to this repo), so it holds vehicle facts only.

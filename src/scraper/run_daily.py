@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import time
 from datetime import UTC, date, datetime
 
 from src.scraper import config
@@ -47,16 +48,23 @@ def new_urls_for_category(fetcher: PoliteFetcher, category: str, seen: set[str],
     return found
 
 
-def run(categories: list[str], max_pages: int, retention_days: int, delay_s: float) -> int:
+class TimeUp(Exception):
+    """The run reached its time limit."""
+
+
+def run(categories: list[str], max_pages: int, retention_days: int, delay_s: float, max_hours: float) -> int:
     conn = connect(config.DB_PATH)
     started = datetime.now(UTC).isoformat(timespec="seconds")
     today = date.today()
     fetcher = PoliteFetcher(delay_s)
     seen = known_ids(conn)
     saved, status, note = 0, "ok", ""
+    deadline = time.monotonic() + max_hours * 3600
     try:
         for category in categories:
             for i, url in enumerate(new_urls_for_category(fetcher, category, seen, max_pages), start=1):
+                if time.monotonic() > deadline:
+                    raise TimeUp
                 try:
                     row = parse_listing_page(fetcher.get(url), url, category)
                 except ListingGone:
@@ -66,6 +74,9 @@ def run(categories: list[str], max_pages: int, retention_days: int, delay_s: flo
                     saved += 1
                 if i % 50 == 0:
                     log.info("  %s: %d listing pages done", category, i)
+    except TimeUp:
+        note = f"stopped at the {max_hours} h limit; the next run continues"
+        log.info(note)
     except ScrapeBlocked as err:
         status, note = "blocked", str(err)
         log.error("STOPPED: the site blocked the scraper (%s). Not retrying.", err)
@@ -89,6 +100,7 @@ def main() -> None:
     parser.add_argument("--max-pages", type=int, default=config.MAX_PAGES_PER_CATEGORY)
     parser.add_argument("--retention-days", type=int, default=config.RETENTION_DAYS)
     parser.add_argument("--delay", type=float, default=config.DELAY_S)
+    parser.add_argument("--max-hours", type=float, default=config.MAX_HOURS)
     args = parser.parse_args()
     if args.delay < config.DELAY_S:
         parser.error(f"--delay must be at least {config.DELAY_S} seconds")
@@ -100,7 +112,7 @@ def main() -> None:
         handlers=[logging.StreamHandler(),
                   logging.FileHandler(config.LOG_DIR / f"scrape_{date.today().isoformat()}.log", encoding="utf-8")],
     )
-    raise SystemExit(run(args.categories, args.max_pages, args.retention_days, args.delay))
+    raise SystemExit(run(args.categories, args.max_pages, args.retention_days, args.delay, args.max_hours))
 
 
 if __name__ == "__main__":

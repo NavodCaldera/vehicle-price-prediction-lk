@@ -11,7 +11,7 @@ LOG_DIR = PROJECT_ROOT / "logs"
 
 BASE_URL = "https://riyasewana.com"
 USER_AGENT = "vehicle-price-study/0.1 (university coursework; daily, one request at a time)"
-DELAY_S = 3.0  # minimum pause between two requests
+DELAY_S = 15.0  # minimum pause between two requests (set by the user, 11 Dec 2026)
 TIMEOUT_S = 30
 
 # Every vehicle category on the site (checked 11 Dec 2026).
@@ -23,6 +23,9 @@ MAX_PAGES_PER_CATEGORY = 10
 
 # Listings posted more than this many days ago are deleted, so the model trains on the current market.
 RETENTION_DAYS = 90
+
+# A run stops cleanly after this long and keeps what it saved; the next run continues (15 s x 1,400 requests ~ 6 h).
+MAX_HOURS = 6.0
 
 # Paths disallowed by https://riyasewana.com/robots.txt (checked 11 Dec 2026).
 DISALLOWED_PATHS = (
