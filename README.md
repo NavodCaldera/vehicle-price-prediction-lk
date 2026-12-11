@@ -21,6 +21,12 @@ log to `logs/scrape_YYYY-MM-DD.log`. A run stops cleanly after `MAX_HOURS` (6) a
 At one request every 15 s, the full backfill (~86,000 listings, Dec 2026) needs about 360 hours of scraping, so it
 spreads over many days of laptop use. After that, runs only collect new listings.
 
+Polite scraping: one request at a time, at least 15 s apart, with an honest User-Agent. Paths that robots.txt
+disallows are never fetched. Any block (an error status, a CAPTCHA, or 5 removed ads in a row) stops the run at once.
+The public database (committed to this repo) holds vehicle facts only. Ad descriptions, with phone numbers, emails,
+links and number plates removed, are kept in `data/local/descriptions.sqlite` on the laptop only (gitignored) for the
+text-feature experiment, and pruned with the same 90-day window. Seller names and photos are never stored.
+
 ## Setup
 
 ```powershell
