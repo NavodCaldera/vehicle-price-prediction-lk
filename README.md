@@ -16,7 +16,8 @@ pickups, heavy-duties):
    the last one stopped. Categories take turns one page at a time; a category is done at its last page.
 
 Then it deletes listings posted more than `RETENTION_DAYS` (90) ago, records the run in the `runs` table and writes a
-log to `logs/scrape_YYYY-MM-DD.log`. A run stops cleanly after `MAX_HOURS` (6) and keeps what it saved.
+log to `logs/scrape_YYYY-MM-DD.log`. A run stops cleanly after `MAX_HOURS` (6) and keeps what it saved. Every `PUSH_EVERY` (10) new
+listings it commits and pushes the database to GitHub, so a closed or crashed run loses at most 9 listings there.
 
 At one request every 15 s, the full backfill (~86,000 listings, Dec 2026) needs about 360 hours of scraping, so it
 spreads over many days of laptop use. After that, runs only collect new listings.

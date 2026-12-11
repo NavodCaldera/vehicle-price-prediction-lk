@@ -133,3 +133,12 @@ def test_fresh_then_backfill_round_robin_and_resume(tmp_path):
     except TimeUp:
         pass
     assert backfill_state(conn2, ["vans"])["vans"] == {"next_page": 2, "done": False}
+
+
+def test_push_every_n_listings(tmp_path):
+    from src.scraper.run_daily import Run
+    pushes = []
+    job = Run(connect(tmp_path / "t.sqlite"), connect_text(tmp_path / "x.sqlite"), FakeFetcher(), float("inf"),
+              push_every=2, push=pushes.append)
+    job.fresh("cars", max_pages=50)   # 6 new listings -> pushes after 2, 4, 6
+    assert len(pushes) == 3

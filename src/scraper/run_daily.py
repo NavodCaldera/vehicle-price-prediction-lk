@@ -6,7 +6,8 @@ Each run has two parts:
   2. Backfill: walk deeper into the results to collect the older listings still on the site. Each category remembers
      the next page to read (table `backfill`), so later runs carry on where this one stopped. Categories take turns
      one page at a time, so a big category (cars) does not starve the others. A category is done at its last page.
-Finally listings older than --retention-days are deleted.
+Every config.PUSH_EVERY new listings the database is committed and pushed to GitHub. Finally listings older than
+--retention-days are deleted.
 
 The run stops cleanly at --max-hours and keeps what it saved. A block (non-200, CAPTCHA, many removed ads in a row)
 stops it at once. Once every category's backfill is done, a run is skipped if the last one finished less than
@@ -26,6 +27,7 @@ import time
 from datetime import UTC, date, datetime, timedelta
 
 from src.scraper import config
+from src.scraper.checkpoint import push_database
 from src.scraper.fetch import ListingGone, PoliteFetcher, ScrapeBlocked
 from src.scraper.parse import listing_number, parse_listing_page, parse_search_page
 from src.scraper.store import (
@@ -47,11 +49,12 @@ def search_url(category: str, page: int) -> str:
 
 class Run:
     def __init__(self, conn: sqlite3.Connection, text_conn: sqlite3.Connection, fetcher: PoliteFetcher,
-                 deadline: float):
+                 deadline: float, push_every: int = 0, push=push_database):
         self.conn, self.text_conn, self.fetcher, self.deadline = conn, text_conn, fetcher, deadline
         self.seen = known_ids(conn)
         self.today = date.today().isoformat()
         self.saved = 0
+        self.push_every, self.push = push_every, push
 
     def _check_time(self) -> None:
         if time.monotonic() > self.deadline:
@@ -73,6 +76,8 @@ class Run:
                 save_listing(self.conn, row, self.today)
                 save_description(self.text_conn, row["listing_id"], row["description"], self.today)
                 self.saved += 1
+                if self.push_every and self.saved % self.push_every == 0:
+                    self.push(f"data: scrape checkpoint ({self.saved} new this run)")
         return len(urls), len(new)
 
     def fresh(self, category: str, max_pages: int) -> None:
@@ -115,7 +120,7 @@ def run(categories: list[str], max_pages: int, retention_days: int, delay_s: flo
     text_conn = connect_text(config.TEXT_DB_PATH)
     started = datetime.now(UTC).isoformat(timespec="seconds")
     fetcher = PoliteFetcher(delay_s)
-    job = Run(conn, text_conn, fetcher, time.monotonic() + max_hours * 3600)
+    job = Run(conn, text_conn, fetcher, time.monotonic() + max_hours * 3600, config.PUSH_EVERY)
     status, note = "ok", ""
     try:
         for category in categories:
