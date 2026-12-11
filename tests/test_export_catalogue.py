@@ -37,3 +37,13 @@ def test_most_common_spelling_wins_and_unknown_category_ignored():
     [m] = cat["makes"]
     assert m["models"] == [{"name": "WagonR", "slug": "wagonr"}]
     assert m["vehicleTypes"] == ["car"]
+
+
+def test_short_all_caps_brand_stays_upper_case():
+    cat = build_catalogue([("heavy-duties", "DAF", "Bowser"), ("heavy-duties", "CAT", "D4E")], {"makes": []})
+    assert [m["name"] for m in cat["makes"]] == ["CAT", "DAF"]
+
+
+def test_other_placeholder_make_is_dropped():
+    cat = build_catalogue([("heavy-duties", "Other", "Roller"), ("cars", "other", "X")], {"makes": []})
+    assert cat["makes"] == []

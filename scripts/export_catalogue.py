@@ -20,6 +20,9 @@ CATEGORY_TO_TYPE = {
 }
 
 
+PLACEHOLDER_MAKES = ("other", "others", "unknown")
+
+
 def slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
@@ -29,7 +32,10 @@ def _display_name(spellings: Counter) -> str:
     mixed = Counter({s: n for s, n in spellings.items() if not (s.islower() or s.isupper())})
     if mixed:
         return mixed.most_common(1)[0][0]
-    return spellings.most_common(1)[0][0].title()
+    top = spellings.most_common(1)[0][0]
+    if top.isupper() and len(top) <= 4:  # acronyms such as CAT, DAF, IHI, MG
+        return top
+    return top.title()
 
 
 def build_catalogue(rows: Iterable[tuple[str, str | None, str | None]], base: dict) -> dict:
@@ -40,7 +46,7 @@ def build_catalogue(rows: Iterable[tuple[str, str | None, str | None]], base: di
     for category, make, model in rows:
         vtype = CATEGORY_TO_TYPE.get(category)
         make = (make or "").strip()
-        if not vtype or not make or not slugify(make):
+        if not vtype or not make or slugify(make) in ("", *PLACEHOLDER_MAKES):
             continue
         mslug = slugify(make)
         make_names[mslug][make] += 1
