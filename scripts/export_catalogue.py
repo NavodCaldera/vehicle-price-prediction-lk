@@ -27,6 +27,11 @@ def slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
+def model_key(name: str) -> str:
+    """Spacing/hyphen-insensitive identity: "C 200", "C200" and "C-200" are one model."""
+    return slugify(name).replace("-", "")
+
+
 def _display_name(spellings: Counter) -> str:
     """Most common spelling, preferring mixed-case ones; title-case if every spelling is all lower/upper case."""
     mixed = Counter({s: n for s, n in spellings.items() if not (s.islower() or s.isupper())})
@@ -52,23 +57,23 @@ def build_catalogue(rows: Iterable[tuple[str, str | None, str | None]], base: di
         make_names[mslug][make] += 1
         make_types[mslug].add(vtype)
         model = (model or "").strip()
-        if model and slugify(model):
-            model_names[mslug][slugify(model)][model] += 1
+        if model and model_key(model):
+            model_names[mslug][model_key(model)][model] += 1
 
     makes: dict[str, dict] = {}
     for m in base.get("makes", []):
         makes[m["slug"]] = {"name": m["name"], "slug": m["slug"], "vehicleTypes": set(m.get("vehicleTypes", [])),
-                            "models": {x["slug"]: x["name"] for x in m.get("models", [])}}
+                            "models": {model_key(x["name"]): x["name"] for x in m.get("models", [])}}
     for mslug, spellings in make_names.items():
         entry = makes.setdefault(mslug, {"name": _display_name(spellings), "slug": mslug, "vehicleTypes": set(),
                                          "models": {}})
         entry["vehicleTypes"] |= make_types[mslug]
-        for model_slug, model_spellings in model_names[mslug].items():
-            entry["models"].setdefault(model_slug, _display_name(model_spellings))
+        for key, model_spellings in model_names[mslug].items():
+            entry["models"].setdefault(key, _display_name(model_spellings))
 
     return {"makes": [
         {"name": e["name"], "slug": e["slug"], "vehicleTypes": sorted(e["vehicleTypes"]),
-         "models": [{"name": n, "slug": s} for s, n in sorted(e["models"].items())]}
+         "models": sorted(({"name": n, "slug": slugify(n)} for n in e["models"].values()), key=lambda x: x["slug"])}
         for _, e in sorted(makes.items())
     ]}
 

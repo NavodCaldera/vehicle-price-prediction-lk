@@ -47,3 +47,18 @@ def test_short_all_caps_brand_stays_upper_case():
 def test_other_placeholder_make_is_dropped():
     cat = build_catalogue([("heavy-duties", "Other", "Roller"), ("cars", "other", "X")], {"makes": []})
     assert cat["makes"] == []
+
+
+def test_model_spacing_variants_merge():
+    rows = [("cars", "Mercedes-Benz", "C 200"), ("cars", "Mercedes-Benz", "C200"), ("cars", "Mercedes-Benz", "C 200"),
+            ("cars", "Suzuki", "Wagon R Custom Z"), ("cars", "Suzuki", "Wagonr Custom Z")]
+    cat = build_catalogue(rows, {"makes": []})
+    models = {m["slug"]: [x["name"] for x in m["models"]] for m in cat["makes"]}
+    assert models["mercedes-benz"] == ["C 200"]
+    assert models["suzuki"] == ["Wagon R Custom Z"]
+
+
+def test_scraped_spacing_variant_merges_into_base_model():
+    base = {"makes": [{"name": "Suzuki", "slug": "suzuki", "vehicleTypes": ["car"], "models": [{"name": "Wagon R", "slug": "wagon-r"}]}]}
+    cat = build_catalogue([("cars", "Suzuki", "WagonR"), ("cars", "Suzuki", "Wagon-R")], base)
+    assert cat["makes"][0]["models"] == [{"name": "Wagon R", "slug": "wagon-r"}]
