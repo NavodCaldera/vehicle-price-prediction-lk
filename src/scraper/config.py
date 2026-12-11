@@ -1,0 +1,35 @@
+"""Settings shared by the daily scraper."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = PROJECT_ROOT / "data"
+DB_PATH = DATA_DIR / "listings.sqlite"
+LOG_DIR = PROJECT_ROOT / "logs"
+
+BASE_URL = "https://riyasewana.com"
+USER_AGENT = "vehicle-price-study/0.1 (university coursework; daily, one request at a time)"
+DELAY_S = 3.0  # minimum pause between two requests
+TIMEOUT_S = 30
+
+# Every vehicle category on the site (checked 11 Dec 2026).
+CATEGORIES = ["cars", "suvs", "vans", "motorcycles", "three-wheels", "lorries", "pickups", "heavy-duties"]
+
+# A category stops when a search page brings no unseen listings, or after this many pages.
+# The first run has no history, so this cap also bounds the initial backfill (~40 listings per page).
+MAX_PAGES_PER_CATEGORY = 10
+
+# Listings posted more than this many days ago are deleted, so the model trains on the current market.
+RETENTION_DAYS = 90
+
+# Paths disallowed by https://riyasewana.com/robots.txt (checked 11 Dec 2026).
+DISALLOWED_PATHS = (
+    "/vehicle_more.php",
+    "/login.php",
+    "/add-favorite.php",
+    "/get-phone.php",
+    "/get-price-range.php",
+    "/sug.php",
+)
