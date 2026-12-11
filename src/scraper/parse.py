@@ -1,7 +1,8 @@
 """Turn riyasewana search pages and listing pages into plain data.
 
-Only vehicle facts are kept. The ad description is read only to spot the word "negotiable" and is never stored,
-nor are seller names, phone numbers, emails, links or number plates.
+Vehicle facts go to the public database. The description, scrubbed of phone numbers, emails, links and number plates,
+is returned separately and saved only in a local, unpublished file (for the text-feature experiment).
+Seller names are never stored.
 """
 
 from __future__ import annotations
@@ -118,7 +119,7 @@ def parse_listing_page(html: str, url: str, category: str) -> dict | None:
     price_node = soup.select_one(".price-card .price-amount")
     price_text = price_node.get_text(" ", strip=True) if price_node else ""
     body = soup.select_one(".more-card .more-card-body")
-    description = body.get_text(" ", strip=True) if body else ""  # used for is_negotiable only, not stored
+    description = scrub_text(body.get_text(" ", strip=True)) if body else ""  # local file only, never published
     options = [chip.get_text(strip=True) for chip in soup.select(".option-chip")]
     extra = {k: v for k, v in fields.items() if k not in _KNOWN and k not in _PRIVATE}
 
@@ -138,5 +139,6 @@ def parse_listing_page(html: str, url: str, category: str) -> dict | None:
         "is_negotiable": int("negotiable" in (price_text + " " + description).lower()),
         "posted_at": parse_posted_date(fields.get("Ad Date")),
         "options": "|".join(options),
+        "description": description,
         "extra": extra,
     }

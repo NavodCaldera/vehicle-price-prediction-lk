@@ -16,8 +16,9 @@ A price model for every vehicle type on riyasewana.com, retrained daily on fresh
 
 Polite scraping: one request at a time, at least 15 s apart, with an honest User-Agent. Paths that robots.txt
 disallows are never fetched. Any block (an error status, a CAPTCHA, or 5 removed ads in a row) stops the run at once.
-Ad descriptions, seller names, phone numbers, emails, links and number plates are never stored. The database is
-public (it is committed to this repo), so it holds vehicle facts only.
+The public database (committed to this repo) holds vehicle facts only. Ad descriptions, with phone numbers, emails,
+links and number plates removed, are kept in `data/local/descriptions.sqlite` on the laptop only (gitignored) for the
+text-feature experiment, and pruned with the same 90-day window. Seller names and photos are never stored.
 
 ## Setup
 

@@ -33,6 +33,38 @@ COLUMNS = [
 ]
 
 
+TEXT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS descriptions (
+    listing_id  TEXT PRIMARY KEY,
+    scraped_at  TEXT NOT NULL,
+    description TEXT
+);
+"""
+
+
+def connect_text(path: Path) -> sqlite3.Connection:
+    """Local-only store of scrubbed descriptions (never published)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    conn.executescript(TEXT_SCHEMA)
+    return conn
+
+
+def save_description(conn: sqlite3.Connection, listing_id: str, description: str, scraped_at: str) -> None:
+    conn.execute("INSERT OR REPLACE INTO descriptions VALUES (?, ?, ?)", (listing_id, scraped_at, description))
+    conn.commit()
+
+
+def prune_descriptions(text_conn: sqlite3.Connection, listings_db: Path) -> int:
+    """Delete descriptions whose listing is no longer in the main database (same 90-day window)."""
+    text_conn.execute("ATTACH DATABASE ? AS main_db", (str(listings_db),))
+    cur = text_conn.execute(
+        "DELETE FROM descriptions WHERE listing_id NOT IN (SELECT listing_id FROM main_db.listings)")
+    text_conn.commit()
+    text_conn.execute("DETACH DATABASE main_db")
+    return cur.rowcount
+
+
 def connect(path: Path) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
@@ -45,6 +77,7 @@ def known_ids(conn: sqlite3.Connection) -> set[str]:
 
 
 def save_listing(conn: sqlite3.Connection, row: dict, scraped_at: str) -> None:
+    # COLUMNS has no description: it never enters the public database.
     values = {**row, "scraped_at": scraped_at, "extra": json.dumps(row.get("extra") or {}, ensure_ascii=False)}
     placeholders = ", ".join("?" for _ in COLUMNS)
     conn.execute(

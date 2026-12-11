@@ -3,7 +3,7 @@ from datetime import date
 from src.scraper.parse import (
     listing_number, parse_int, parse_listing_page, parse_posted_date, parse_price, parse_search_page, scrub_text,
 )
-from src.scraper.store import connect, known_ids, prune, save_listing
+from src.scraper.store import connect, connect_text, known_ids, prune, prune_descriptions, save_description, save_listing
 
 SEARCH = """<ul>
 <li class="v-card"><div class="v-card-title"><a href="https://riyasewana.com/buy/honda-jade-sale-nittambuwa-12803157">x</a></div></li>
@@ -39,7 +39,7 @@ def test_listing_page_motorcycle():
     assert row["mileage_km"] == 23178 and row["engine_cc"] == 250 and row["price_lkr"] == 1_050_000
     assert row["posted_at"] == "2026-12-10" and row["condition"] == "registered" and row["is_negotiable"] == 1
     assert row["extra"] == {"Start Type": "Electric Start"}
-    assert "description" not in row
+    assert "Negotiable" in row["description"]
     assert "0771234567" not in str(row) and "a@b.com" not in str(row) and "CAB-1234" not in str(row)
 
 
@@ -64,3 +64,16 @@ def test_store_dedupe_and_prune(tmp_path):
     assert known_ids(conn) == {"12803157", "1"}
     assert prune(conn, 90, date(2026, 12, 11)) == 1
     assert known_ids(conn) == {"12803157"}
+
+
+def test_description_never_in_public_db_and_pruned(tmp_path):
+    db, text_db = tmp_path / "t.sqlite", tmp_path / "text.sqlite"
+    conn, text = connect(db), connect_text(text_db)
+    row = parse_listing_page(DETAIL, "https://riyasewana.com/buy/honda-jade-sale-nittambuwa-12803157", "motorcycles")
+    save_listing(conn, row, "2026-12-11")
+    save_description(text, row["listing_id"], row["description"], "2026-12-11")
+    save_description(text, "gone", "old ad", "2026-08-01")
+    cols = [c[1] for c in conn.execute("PRAGMA table_info(listings)")]
+    assert "description" not in cols
+    assert prune_descriptions(text, db) == 1
+    assert [r[0] for r in text.execute("SELECT listing_id FROM descriptions")] == ["12803157"]

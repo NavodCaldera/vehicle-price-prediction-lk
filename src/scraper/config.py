@@ -7,6 +7,8 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
 DB_PATH = DATA_DIR / "listings.sqlite"
+# Scrubbed ad descriptions for the text-feature experiment. Kept on this laptop only: gitignored, never pushed.
+TEXT_DB_PATH = DATA_DIR / "local" / "descriptions.sqlite"
 LOG_DIR = PROJECT_ROOT / "logs"
 
 BASE_URL = "https://riyasewana.com"

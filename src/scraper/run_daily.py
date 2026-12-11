@@ -21,7 +21,9 @@ from datetime import UTC, date, datetime
 from src.scraper import config
 from src.scraper.fetch import ListingGone, PoliteFetcher, ScrapeBlocked
 from src.scraper.parse import listing_number, parse_listing_page, parse_search_page
-from src.scraper.store import connect, known_ids, log_run, prune, save_listing
+from src.scraper.store import (
+    connect, connect_text, known_ids, log_run, prune, prune_descriptions, save_description, save_listing,
+)
 
 log = logging.getLogger("scraper")
 
@@ -54,6 +56,7 @@ class TimeUp(Exception):
 
 def run(categories: list[str], max_pages: int, retention_days: int, delay_s: float, max_hours: float) -> int:
     conn = connect(config.DB_PATH)
+    text_conn = connect_text(config.TEXT_DB_PATH)
     started = datetime.now(UTC).isoformat(timespec="seconds")
     today = date.today()
     fetcher = PoliteFetcher(delay_s)
@@ -71,6 +74,7 @@ def run(categories: list[str], max_pages: int, retention_days: int, delay_s: flo
                     continue
                 if row:
                     save_listing(conn, row, today.isoformat())
+                    save_description(text_conn, row["listing_id"], row["description"], today.isoformat())
                     saved += 1
                 if i % 50 == 0:
                     log.info("  %s: %d listing pages done", category, i)
@@ -85,6 +89,8 @@ def run(categories: list[str], max_pages: int, retention_days: int, delay_s: flo
         log.exception("Run failed")
 
     pruned = prune(conn, retention_days, today)
+    prune_descriptions(text_conn, config.DB_PATH)
+    text_conn.close()
     total = conn.execute("SELECT COUNT(*) FROM listings").fetchone()[0]
     log_run(conn, started_at=started, finished_at=datetime.now(UTC).isoformat(timespec="seconds"), status=status,
             new_listings=saved, pruned=pruned, requests=fetcher.requests_made, note=note)
