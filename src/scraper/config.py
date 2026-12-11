@@ -29,6 +29,9 @@ RETENTION_DAYS = 90
 # A run stops cleanly after this long and keeps what it saved; the next run continues (15 s x 1,400 requests ~ 6 h).
 MAX_HOURS = 6.0
 
+# Commit and push the database to GitHub after every this many new listings (user's choice, 12 Dec 2026).
+PUSH_EVERY = 10
+
 # Once the backfill is complete, a run is skipped if the last one finished less than this long ago.
 COOLDOWN_HOURS = 3.0
 
