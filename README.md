@@ -34,19 +34,19 @@ python -m venv .venv
 .venv\Scripts\python -m src.scraper.run_daily --categories cars --max-pages 1    # quick test
 ```
 
-### Daily on GitHub Actions (main way)
+### Automatic runs on the laptop
 
-[.github/workflows/daily_scrape.yml](.github/workflows/daily_scrape.yml) runs the scraper every day at 02:00 Sri
-Lanka time (20:30 UTC). It then commits the updated `data/listings.sqlite` back to the repo, because GitHub's
-machines start empty each run. The log is kept as a run artifact for 14 days. To start a run by hand, open the
-repo's **Actions** tab, choose **Daily scrape**, then **Run workflow**.
+The site blocks GitHub's servers (HTTP 403, 11 Dec 2026), so scraping runs on the laptop. The GitHub workflow is
+kept but disabled. A Windows scheduled task runs `scripts\run_daily.ps1`:
 
-### Daily on this PC (alternative)
-
-Windows Task Scheduler, 02:00 by default; if the PC is off then, it runs once it is back on:
+- when you log on, and whenever a network (Wi-Fi) connects; only with a network, one copy at a time;
+- skipped if the last run started less than 3 hours ago (Wi-Fi can reconnect many times a day);
+- after scraping, it commits `data/listings.sqlite` and pushes it to GitHub (`logs\git_<date>.log`).
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\register_task.ps1 -At 02:00
+powershell -ExecutionPolicy Bypass -File scripts\register_task.ps1     # set up (or update)
+Start-ScheduledTask VehiclePriceDailyScrape                            # run now
+Unregister-ScheduledTask VehiclePriceDailyScrape                       # remove
 ```
 
 ## Data: `listings` table
