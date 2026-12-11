@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 SCHEMA = """
@@ -20,6 +20,11 @@ CREATE TABLE IF NOT EXISTS listings (
     extra         TEXT           -- JSON: category-specific fields (e.g. Start Type for motorcycles)
 );
 CREATE INDEX IF NOT EXISTS idx_listings_posted ON listings(posted_at);
+CREATE TABLE IF NOT EXISTS backfill (
+    category  TEXT PRIMARY KEY,
+    next_page INTEGER NOT NULL,  -- next search page to read
+    done      INTEGER NOT NULL   -- 1 once the category's last page was reached
+);
 CREATE TABLE IF NOT EXISTS runs (
     run_id INTEGER PRIMARY KEY AUTOINCREMENT,
     started_at TEXT, finished_at TEXT, status TEXT,
@@ -99,3 +104,22 @@ def log_run(conn: sqlite3.Connection, **fields) -> None:
     keys = list(fields)
     conn.execute(f"INSERT INTO runs ({', '.join(keys)}) VALUES ({', '.join('?' for _ in keys)})", list(fields.values()))
     conn.commit()
+
+
+def backfill_state(conn: sqlite3.Connection, categories: list[str]) -> dict[str, dict]:
+    """Per category: the next search page to read and whether the backfill is done (new categories start at 1)."""
+    rows = {c: {"next_page": p, "done": bool(d)} for c, p, d in conn.execute("SELECT * FROM backfill")}
+    return {c: rows.get(c, {"next_page": 1, "done": False}) for c in categories}
+
+
+def save_backfill(conn: sqlite3.Connection, category: str, next_page: int, done: bool) -> None:
+    conn.execute("INSERT OR REPLACE INTO backfill VALUES (?, ?, ?)", (category, next_page, int(done)))
+    conn.commit()
+
+
+def last_finished(conn: sqlite3.Connection) -> datetime | None:
+    row = conn.execute("SELECT MAX(finished_at) FROM runs").fetchone()
+    if not row or not row[0]:
+        return None
+    ts = datetime.fromisoformat(row[0])
+    return ts if ts.tzinfo else ts.replace(tzinfo=UTC)

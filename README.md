@@ -4,21 +4,22 @@ A price model for every vehicle type on riyasewana.com, retrained daily on fresh
 
 **Stage 1 (this stage): daily data collection.** Later stages will add cleaning, daily retraining and an app.
 
-## How the daily scrape works
+## How the scrape works
 
-1. For each of the site's 8 categories (cars, SUVs, vans, motorcycles, three-wheelers, lorries, pickups,
-   heavy-duties), it reads search pages newest-first and keeps listings not already in the database.
-   A category stops at the first page with nothing new, or after `MAX_PAGES_PER_CATEGORY` (10) pages.
-2. It fetches each new listing page and saves the vehicle facts to `data/listings.sqlite`.
-3. It stops cleanly after `MAX_HOURS` (6). Whatever it saved is kept, and the next run carries on.
-4. It deletes listings posted more than `RETENTION_DAYS` (90) ago, so the data follows the current market.
-5. It records the run in the `runs` table and writes a log to `logs/scrape_YYYY-MM-DD.log`.
+Each run has two parts, across the site's 8 categories (cars, SUVs, vans, motorcycles, three-wheelers, lorries,
+pickups, heavy-duties):
 
-Polite scraping: one request at a time, at least 15 s apart, with an honest User-Agent. Paths that robots.txt
-disallows are never fetched. Any block (an error status, a CAPTCHA, or 5 removed ads in a row) stops the run at once.
-The public database (committed to this repo) holds vehicle facts only. Ad descriptions, with phone numbers, emails,
-links and number plates removed, are kept in `data/local/descriptions.sqlite` on the laptop only (gitignored) for the
-text-feature experiment, and pruned with the same 90-day window. Seller names and photos are never stored.
+1. **Fresh:** for each category, it reads the newest search pages and fetches listings not yet in the database,
+   stopping at the first page with nothing new.
+2. **Backfill:** it walks deeper into the results to collect the older listings still on the site (nearly all are
+   under 90 days old). Each category remembers its next page in the `backfill` table, so every run carries on where
+   the last one stopped. Categories take turns one page at a time; a category is done at its last page.
+
+Then it deletes listings posted more than `RETENTION_DAYS` (90) ago, records the run in the `runs` table and writes a
+log to `logs/scrape_YYYY-MM-DD.log`. A run stops cleanly after `MAX_HOURS` (6) and keeps what it saved.
+
+At one request every 15 s, the full backfill (~86,000 listings, Dec 2026) needs about 360 hours of scraping, so it
+spreads over many days of laptop use. After that, runs only collect new listings.
 
 ## Setup
 
@@ -40,8 +41,9 @@ python -m venv .venv
 The site blocks GitHub's servers (HTTP 403, 11 Dec 2026), so scraping runs on the laptop. The GitHub workflow is
 kept but disabled. A Windows scheduled task runs `scripts\run_daily.ps1`:
 
-- when you log on, and whenever a network (Wi-Fi) connects; only with a network, one copy at a time;
-- skipped if the last run started less than 3 hours ago (Wi-Fi can reconnect many times a day);
+- when you log on, whenever a network (Wi-Fi) connects, and every hour; only with a network, one copy at a time,
+  so during the backfill runs follow each other back to back;
+- once the backfill is complete, a run is skipped if the last one finished less than 3 hours ago;
 - after scraping, it commits `data/listings.sqlite` and pushes it to GitHub (`logs\git_<date>.log`).
 
 ```powershell

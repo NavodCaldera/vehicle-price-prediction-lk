@@ -19,15 +19,18 @@ TIMEOUT_S = 30
 # Every vehicle category on the site (checked 11 Dec 2026).
 CATEGORIES = ["cars", "suvs", "vans", "motorcycles", "three-wheels", "lorries", "pickups", "heavy-duties"]
 
-# A category stops when a search page brings no unseen listings, or after this many pages.
-# The first run has no history, so this cap also bounds the initial backfill (~40 listings per page).
-MAX_PAGES_PER_CATEGORY = 10
+# Fresh part of a run: a category stops at the first search page with no unseen listings, or after this many pages.
+# Older listings are collected by the backfill (see run_daily.py), so this is only a safety cap.
+MAX_FRESH_PAGES = 50
 
 # Listings posted more than this many days ago are deleted, so the model trains on the current market.
 RETENTION_DAYS = 90
 
 # A run stops cleanly after this long and keeps what it saved; the next run continues (15 s x 1,400 requests ~ 6 h).
 MAX_HOURS = 6.0
+
+# Once the backfill is complete, a run is skipped if the last one finished less than this long ago.
+COOLDOWN_HOURS = 3.0
 
 # Paths disallowed by https://riyasewana.com/robots.txt (checked 11 Dec 2026).
 DISALLOWED_PATHS = (

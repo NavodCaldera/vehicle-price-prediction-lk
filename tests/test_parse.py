@@ -3,7 +3,7 @@ from datetime import date
 from src.scraper.parse import (
     listing_number, parse_int, parse_listing_page, parse_posted_date, parse_price, parse_search_page, scrub_text,
 )
-from src.scraper.store import connect, connect_text, known_ids, prune, prune_descriptions, save_description, save_listing
+from src.scraper.store import backfill_state, connect, save_backfill, connect_text, known_ids, prune, prune_descriptions, save_description, save_listing
 
 SEARCH = """<ul>
 <li class="v-card"><div class="v-card-title"><a href="https://riyasewana.com/buy/honda-jade-sale-nittambuwa-12803157">x</a></div></li>
@@ -77,3 +77,59 @@ def test_description_never_in_public_db_and_pruned(tmp_path):
     assert "description" not in cols
     assert prune_descriptions(text, db) == 1
     assert [r[0] for r in text.execute("SELECT listing_id FROM descriptions")] == ["12803157"]
+
+
+def test_backfill_state(tmp_path):
+    conn = connect(tmp_path / "t.sqlite")
+    assert backfill_state(conn, ["cars"]) == {"cars": {"next_page": 1, "done": False}}
+    save_backfill(conn, "cars", 37, False)
+    save_backfill(conn, "vans", 180, True)
+    assert backfill_state(conn, ["cars", "vans"]) == {"cars": {"next_page": 37, "done": False},
+                                                    "vans": {"next_page": 180, "done": True}}
+
+
+class FakeFetcher:
+    """Fake site: each category has 3 search pages of 2 listings; page 4 is empty."""
+
+    def __init__(self):
+        self.calls = []
+        self.requests_made = 0
+
+    def get(self, url):
+        self.calls.append(url)
+        if "/buy/" in url:
+            return DETAIL
+        cat = url.split("/search/")[1].split("?")[0]
+        page = int(url.split("page=")[1]) if "page=" in url else 1
+        if page > 3:
+            return "<ul></ul>"
+        base = {"cars": 1000, "vans": 2000}[cat] + page * 10
+        return "".join(f'<li class="v-card"><div class="v-card-title"><a href="https://riyasewana.com/buy/x-{base + i}">'
+                       f'a</a></div></li>' for i in range(2))
+
+
+def test_fresh_then_backfill_round_robin_and_resume(tmp_path):
+    from src.scraper.run_daily import Run, TimeUp
+    conn, text = connect(tmp_path / "t.sqlite"), connect_text(tmp_path / "x.sqlite")
+    fake = FakeFetcher()
+    job = Run(conn, text, fake, deadline=float("inf"))
+    job.fresh("cars", max_pages=50)          # pages 1-3 all new, page 4 empty -> stop
+    assert len(job.seen) == 6
+    job.backfill(["cars", "vans"])           # cars: pages 1-4 all seen; vans: all new
+    assert job.saved == 12
+    assert backfill_state(conn, ["cars", "vans"]) == {"cars": {"next_page": 4, "done": True},
+                                                    "vans": {"next_page": 4, "done": True}}
+    search = [u.split("/search/")[1] for u in fake.calls if "/search/" in u]
+    assert search[4:8] == ["cars", "vans", "cars?page=2", "vans?page=2"]   # takes turns
+
+    # A time limit mid-backfill keeps the saved position for the next run.
+    conn2 = connect(tmp_path / "t2.sqlite")
+    job2 = Run(conn2, text, FakeFetcher(), deadline=float("inf"))
+    job2.page("vans", 1)
+    save_backfill(conn2, "vans", 2, False)
+    job2.deadline = 0
+    try:
+        job2.backfill(["vans"])
+    except TimeUp:
+        pass
+    assert backfill_state(conn2, ["vans"])["vans"] == {"next_page": 2, "done": False}

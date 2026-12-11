@@ -3,10 +3,7 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 New-Item -ItemType Directory -Force logs | Out-Null
 
-# Cool-down: Wi-Fi can reconnect many times a day; skip if the last run started under 3 hours ago.
-$stamp = "logs\last_run_start.txt"
-if ((Test-Path $stamp) -and ((Get-Date) - (Get-Item $stamp).LastWriteTime).TotalHours -lt 3) { exit 0 }
-Set-Content -Path $stamp -Value (Get-Date -Format s)
+# Cool-down and backfill logic live in run_daily.py.
 $gitLog = "logs\git_$(Get-Date -Format yyyy-MM-dd).log"
 
 & "$root\.venv\Scripts\python.exe" -m src.scraper.run_daily
