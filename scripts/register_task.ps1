@@ -3,10 +3,10 @@
 param([string]$At = "02:00", [string]$Name = "VehiclePriceDailyScrape")
 $script = Join-Path $PSScriptRoot "run_daily.ps1"
 $action = New-ScheduledTaskAction -Execute "powershell.exe" `
-    -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
+    -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`""
 $trigger = New-ScheduledTaskTrigger -Daily -At $At
 # StartWhenAvailable: if the PC was off at the set time, run as soon as it is back on.
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 6) `
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 7) `
     -RunOnlyIfNetworkAvailable
 Register-ScheduledTask -TaskName $Name -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
 Write-Host "Registered '$Name': daily at $At -> $script"
