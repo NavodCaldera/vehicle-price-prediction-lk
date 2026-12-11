@@ -65,4 +65,5 @@
 - JSON-LD `@type` by vehicle type (Car / Motorcycle / Vehicle / BusOrCoach / Boat).
 - Photo picker controls ≥ 44 px.
 - PWA: `app/manifest.ts`, icons, theme colour; installable on Android.
+- From the 1B review: header unread badge refreshes after reading a thread (client badge polling `/api/chat/unread`, or `router.refresh()`); wanted-ad chats use "seller replied" wording and localized wanted titles in inbox/thread/submitted page; saved-search delete/save idempotent (deleteMany, P2002 handled); leasing term select clamps to admin max and `leaseSummary` guards NaN months; report rate-limit key uses the IP hash and is spent after the duplicate check; saved-searches counts run with limited concurrency; `matchingWanted` skips null make/model filters correctly and excludes the seller's own wanted ads; price-outlier comparables use VEHICLE ads only; leasing rates cached (revalidate on save); poll writes the read mark only when new messages arrived.
 - [ ] A failing test for each behaviour change (unit/integration or e2e), then fix. Commit per item group.
